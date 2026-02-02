@@ -10,22 +10,19 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@Table(name = "u_rol", schema = "usuarios")
 public class Rol {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "IdRol")
+    @Column(name = "id_rol")
     private Integer idRol;
 
-    @Column(name = "NombreRol", length = 50, nullable = false, unique = true)
+    @Column(name = "nombre_rol", length = 50, nullable = false)
     private String nombreRol;
 
-    @Column(name = "Descripcion", length = 200)
+    @Column(name = "descripcion", length = 200)
     private String descripcion;
 
-    @Column(name = "FechaCreacion", nullable = false)
+    @Column(name = "fecha_creacion", nullable = false)
     private LocalDate fechaCreacion;
-
-    // Un rol -> muchos usuarios (vía tabla puente)
-    @OneToMany(mappedBy = "rol")
-    private List<UsuarioRol> usuarios;
 }

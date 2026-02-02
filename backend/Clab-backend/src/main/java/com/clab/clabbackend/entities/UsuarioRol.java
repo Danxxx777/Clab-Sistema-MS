@@ -9,25 +9,26 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @AllArgsConstructor
 @Entity
+@Table(name = "u_usuario_rol", schema = "usuarios")
 public class UsuarioRol {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "IdUsuarioRol")
+    @Column(name = "id_usuario_rol")
     private Integer idUsuarioRol;
 
     // Muchas filas -> un usuario
     @ManyToOne
-    @JoinColumn(name = "IdUsuario", nullable = false)
+    @JoinColumn(name = "id_usuario", nullable = false)
     private Usuario usuario;
 
     // Muchas filas -> un rol
     @ManyToOne
-    @JoinColumn(name = "IdRol", nullable = false)
+    @JoinColumn(name = "id_rol", nullable = false)
     private Rol rol;
 
-    @Column(name = "FechaAsignacion", nullable = false)
+    @Column(name = "fecha_asignacion", nullable = false)
     private LocalDate fechaAsignacion;
 
-    @Column(name = "Vigente", nullable = false)
+    @Column(name = "vigente", nullable = false)
     private Boolean vigente;
 }
