@@ -1,4 +1,4 @@
-package com.clab.clabbackend.entities;
+/*package com.clab.clabbackend.entities;
 
 
 import jakarta.persistence.*;
@@ -31,3 +31,4 @@ public class UsuarioRolBD {
     @Column(name = "vigente", nullable = false)
     private Boolean vigente;
 }
+*/
