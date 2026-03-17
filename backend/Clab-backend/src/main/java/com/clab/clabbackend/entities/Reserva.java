@@ -70,4 +70,8 @@ public class Reserva {
 
     @Column(name = "asistio")
     private Boolean asistio;
+
+    @ManyToOne
+    @JoinColumn(name = "id_grupo_reserva")
+    private GrupoReserva grupoReserva;
 }
