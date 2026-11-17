@@ -116,11 +116,12 @@
       <button class="tab" [class.active]="tabActiva === 0" (click)="cambiarTab(0)">Registros</button>
       <button class="tab" [class.active]="tabActiva === 1" (click)="cambiarTab(1)">Sesiones Activas</button>
       <button class="tab" [class.active]="tabActiva === 2" (click)="cambiarTab(2)">Estadísticas BD</button>
+      <button type="button" class="tab" [class.active]="tabActiva === 3" (click)="cambiarTab(3)">Simulador SIEM</button>
     </div>
   </div>
 
   <!-- STATS GENERALES — solo tabs 0 y 1 -->
-  <div class="stats-bar" *ngIf="tabActiva !== 2">
+  <div class="stats-bar" *ngIf="tabActiva === 0 || tabActiva === 1">
     <div class="stat-card">
       <div class="stat-icon sc-blue">📋</div>
       <div class="stat-info">
@@ -446,6 +447,9 @@
       </div>
     </div>
 
+    @if (simuladorVisitado) {
+      <app-simulador-siem [activo]="tabActiva === 3" [hidden]="tabActiva !== 3"></app-simulador-siem>
+    }
   </div>
 
   <!-- MODAL FORZAR LOGOUT -->

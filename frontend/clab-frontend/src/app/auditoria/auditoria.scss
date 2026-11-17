@@ -86,14 +86,17 @@ html, body { overflow: hidden; height: 100%; background: $bg; }
   max-width: 1400px;
   margin: 0 auto;
   display: flex;
+  overflow-x: auto;
   padding: 0 28px;
 
   .tab {
+    flex-shrink: 0;
+    white-space: nowrap;
     padding: 10px 22px;
     background: transparent;
     border: none;
     border-bottom: 2px solid transparent;
-    color: $muted;
+    color: #aab1aa;
     font-size: 13px;
     font-weight: 600;
     cursor: pointer;
@@ -102,7 +105,21 @@ html, body { overflow: hidden; height: 100%; background: $bg; }
 
     &:hover { color: $text; background: $neon-glow; }
     &.active { color: $neon; border-bottom-color: $neon; }
+    &:focus-visible { outline: 2px solid $neon; outline-offset: -4px; }
   }
+}
+
+@media (max-width: 550px) {
+  .page-title-section h1 { font-size: clamp(14px, 4vw, 18px); }
+  .page-title-section .btn-volver { padding-inline: 10px; }
+  .tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-inline: 12px;
+
+    .tab { padding-inline: 4px; }
+  }
+  .content-wrapper:has(> app-simulador-siem:not([hidden])) { padding-inline: 12px; }
 }
 
 // Stats bar — solo tabs 0 y 1 (general), y también reutilizada dentro de tab 2 para BD stats

@@ -1,0 +1,191 @@
+<section class="simulador" aria-labelledby="siem-titulo">
+  @let stats = metricas;
+  <header class="encabezado encabezado-turno">
+    <div>
+      <h2 id="siem-titulo">Simulador SIEM</h2>
+      <p>Practica la detección y el triaje de alertas con actividad ficticia de Clab.</p>
+    </div>
+    <div class="progreso-turno">
+      <div class="encabezado reloj"><strong>{{ hora(paso) }} UTC</strong><span>{{ minutos }} / 50 min</span></div>
+      <progress [value]="minutos" max="50" aria-label="Avance del turno"></progress>
+    </div>
+  </header>
+
+  <div class="controles controles-turno">
+    <label class="escenario">Escenario
+      <select [ngModel]="escenario" (ngModelChange)="cambiarEscenario($event)">
+        @for (opcion of escenarios; track opcion.nombre; let indice = $index) {
+          <option [ngValue]="indice">{{ opcion.nombre }}</option>
+        }
+      </select>
+    </label>
+    <label>Velocidad
+      <select [ngModel]="velocidad" (ngModelChange)="cambiarVelocidad($event)">
+        @for (opcion of [1, 2, 4]; track opcion) {
+          <option [ngValue]="opcion">{{ opcion }}×</option>
+        }
+      </select>
+    </label>
+    <div class="controles acciones-turno">
+      <button type="button" class="principal" (click)="alternarReproduccion()" [disabled]="cerrado">
+        {{ cerrado ? 'Turno terminado' : reproduciendo ? 'Pausar' : paso ? 'Reanudar' : 'Iniciar turno' }}
+      </button>
+      <button type="button" (click)="avanzarMinuto()" [disabled]="cerrado || reproduciendo">Avanzar 1 minuto</button>
+      <button type="button" (click)="reiniciar()">Reiniciar</button>
+      <button type="button" (click)="terminar()" [disabled]="!paso">{{ cerrado ? 'Ver informe' : 'Cerrar turno' }}</button>
+    </div>
+  </div>
+
+  @if (viendoInforme) {
+    <section class="panel informe" aria-labelledby="siem-informe">
+      <header class="encabezado">
+        <h3 id="siem-informe">Informe del turno</h3>
+        <button type="button" (click)="viendoInforme = false">Volver al tablero</button>
+      </header>
+      <dl class="indicadores">
+        <div><dt>Alertas generadas</dt><dd>{{ alertas.length }}</dd></div>
+        <div><dt>Alertas con actividad maliciosa</dt><dd>{{ stats.detecciones }}</dd></div>
+        <div><dt>Falsos positivos</dt><dd>{{ stats.falsosPositivos }}</dd></div>
+        <div><dt>Decisiones correctas</dt><dd>{{ stats.correctas }} / {{ stats.decididas }}</dd></div>
+        <div><dt>Tiempo hasta la primera detección</dt><dd>{{ stats.deteccion === null ? (stats.actividadMaliciosa ? 'Sin detección' : 'No aplica') : stats.deteccion + ' min' }}</dd></div>
+      </dl>
+      <p>Alertas por regla: @for (id of idsReglas; track id) { <span>{{ id }} {{ alertasPorRegla(id) }}</span> }</p>
+      <h4>Actividad maliciosa sin alerta</h4>
+      <ul>
+        @for (evento of eventosSinAlerta; track evento.id) {
+          <li>{{ hora(evento.paso) }} UTC · {{ evento.accion }} · {{ evento.usuario || evento.equipo }} · {{ contexto(evento) || evento.ip }}</li>
+        } @empty {
+          <li>Sin eventos omitidos durante el turno.</li>
+        }
+      </ul>
+      @if (lecciones.length) {
+        <h4>Lecciones del turno</h4>
+        <ul>@for (leccion of lecciones; track leccion) { <li>{{ leccion }}</li> }</ul>
+      }
+    </section>
+  } @else {
+    <dl class="indicadores" aria-label="Indicadores del turno">
+      <div><dt>Eventos procesados</dt><dd>{{ eventos.length }}</dd></div>
+      <div class="indicador-alertas"><dt>Alertas abiertas</dt><dd>{{ stats.abiertas }}</dd></div>
+      <div class="indicador-incidentes"><dt>Incidentes declarados</dt><dd>{{ stats.incidentes }}</dd></div>
+      <div><dt>Tiempo hasta la primera detección</dt><dd>{{ stats.deteccion === null ? 'Sin datos' : stats.deteccion + ' min' }}</dd></div>
+      <div class="indicador-acierto"><dt>Acierto de triaje</dt><dd>{{ stats.precision === null ? 'Sin datos' : stats.precision + ' %' }}</dd></div>
+    </dl>
+
+    <div class="tablero">
+      <section class="panel panel-eventos" aria-labelledby="siem-eventos">
+        <h3 id="siem-eventos">Eventos normalizados</h3>
+        <div class="controles filtros">
+          <label>Buscar eventos
+            <input type="search" [(ngModel)]="busqueda" placeholder="Usuario, IP, dominio o acción">
+          </label>
+          <label>Fuente
+            <select [(ngModel)]="fuente">
+              <option value="">Todas</option>
+              @for (opcion of fuentes; track opcion) { <option [value]="opcion">{{ opcion }}</option> }
+            </select>
+          </label>
+        </div>
+        <div class="tabla-eventos" tabindex="0" role="region" aria-label="Tabla de eventos">
+          <table>
+            <thead><tr><th>Hora UTC</th><th>Fuente / equipo</th><th>Usuario</th><th>Evento</th><th>Detalle</th><th>IP</th></tr></thead>
+            <tbody>
+              @for (evento of eventosVisibles; track evento.id) {
+                <tr [class.evidencia]="seleccionada?.eventos?.includes(evento)">
+                  <td class="reloj">{{ hora(evento.paso) }}</td>
+                  <td>{{ evento.fuente }}<small>{{ evento.equipo }}</small></td>
+                  <td>{{ evento.usuario || '·' }}</td>
+                  <td>{{ evento.accion }}
+                    @if (evento.resultado) {
+                      <span class="resultado" [class.fallo]="evento.resultado === 'Fallido'">{{ evento.resultado }}</span>
+                    }
+                  </td>
+                  <td>{{ contexto(evento) || '·' }}</td>
+                  <td class="reloj">{{ evento.ip || '·' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="6" class="vacio">{{ eventos.length ? 'Ningún evento coincide con los filtros.' : 'Inicia el turno para recibir eventos.' }}</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel panel-alertas" aria-label="Alertas, reglas e indicadores">
+        <div class="controles pestanas" role="group" aria-label="Vista del simulador">
+          <button type="button" [attr.aria-pressed]="panel === 'alertas'" (click)="panel = 'alertas'">Alertas ({{ stats.abiertas }})</button>
+          <button type="button" [attr.aria-pressed]="panel === 'reglas'" (click)="panel = 'reglas'">Reglas</button>
+          <button type="button" [attr.aria-pressed]="panel === 'indicadores'" (click)="panel = 'indicadores'">IoC ({{ indicadores.length }})</button>
+        </div>
+        <div class="lista">
+          @switch (panel) {
+            @case ('alertas') {
+              @for (alerta of alertasOrdenadas; track alerta.id) {
+                <button type="button" class="alerta" [attr.aria-pressed]="seleccionada === alerta" (click)="seleccionada = alerta">
+                  <span class="encabezado alerta-estado">
+                    <span class="severidad" [attr.data-severidad]="reglas[alerta.regla].severidad">{{ reglas[alerta.regla].severidad }}</span>
+                    <small>{{ alerta.estado }}</small>
+                  </span>
+                  <strong>{{ reglas[alerta.regla].nombre }}</strong>
+                  <small>{{ hora(alerta.paso) }} · {{ alerta.entidad }} · {{ alerta.eventos.length }} evento(s)</small>
+                </button>
+              } @empty { <p class="vacio">Sin alertas en el turno.</p> }
+            }
+            @case ('reglas') {
+              <p>Los cambios se aplican a los eventos siguientes.</p>
+              @for (id of idsReglas; track id) {
+                @let regla = reglas[id];
+                <article class="regla">
+                  <label class="casilla"><input type="checkbox" [(ngModel)]="regla.activa" [disabled]="cerrado"> {{ id }} · {{ regla.nombre }}</label>
+                  <p>{{ regla.descripcion }} {{ alertasPorRegla(id) }} alerta(s).</p>
+                  @if (regla.umbral; as umbral) {
+                    <label class="casilla">Umbral: {{ umbral.valor }}
+                      <input type="range" [min]="umbral.min" [max]="umbral.max" [step]="umbral.paso" [(ngModel)]="umbral.valor" [disabled]="cerrado">
+                    </label>
+                  }
+                  @if (id === 'R4') {
+                    <label class="casilla"><input type="checkbox" [(ngModel)]="excluirRespaldo" [disabled]="cerrado"> Excluir el respaldo programado</label>
+                  }
+                </article>
+              }
+            }
+            @case ('indicadores') {
+              <h3>Indicadores de compromiso</h3>
+              <ul>
+                @for (indicador of indicadores; track indicador.valor) {
+                  <li><strong class="reloj">{{ indicador.valor }}</strong><small>{{ indicador.aviso }}</small></li>
+                } @empty { <li>Sin indicadores cargados. Pueden llegar con los avisos del CSIRT.</li> }
+              </ul>
+            }
+          }
+        </div>
+      </section>
+      <section class="panel triaje" aria-labelledby="siem-triaje">
+        <h3 id="siem-triaje">Triaje</h3>
+        @if (seleccionada; as alerta) {
+          @let regla = reglas[alerta.regla];
+          <h4>{{ regla.nombre }} · Alerta {{ alerta.id }}</h4>
+          <p>{{ regla.pregunta }}</p>
+          <ul class="lista-evidencia">
+            @for (evento of alerta.eventos; track evento.id) {
+              <li>{{ hora(evento.paso) }} UTC · {{ cuenta(evento) || evento.equipo }} · {{ evento.accion }} {{ evento.resultado }}
+                <small>{{ evento.ip }} {{ contexto(evento) }}</small>
+              </li>
+            }
+          </ul>
+          @if (alerta.estado === 'Abierta') {
+            <div class="controles">
+              <button type="button" (click)="decidir(alerta, 'Cerrada sin incidente')">Cerrar sin incidente</button>
+              <button type="button" class="accion-incidente" (click)="decidir(alerta, 'Incidente')">Declarar incidente</button>
+            </div>
+          } @else {
+            @let correcta = esCorrecta(alerta);
+            <p class="retroalimentacion" [class.fallo]="!correcta" role="status"><strong>{{ correcta ? 'Decisión correcta.' : 'Revisa tu decisión.' }}</strong> {{ explicacion(alerta) }}</p>
+          }
+        } @else {
+          <p>Selecciona una alerta para revisar la evidencia y decidir si corresponde declarar un incidente.</p>
+        }
+      </section>
+    </div>
+  }
+</section>

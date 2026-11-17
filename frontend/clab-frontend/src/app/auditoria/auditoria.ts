@@ -4,13 +4,14 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { AuditoriaItem, SesionActivaItem } from '../interfaces/Auditoria.model';
+import { SimuladorSiemComponent } from './siem/simulador-siem';
 
 const API = 'http://localhost:8080';
 
 @Component({
   selector: 'app-auditoria',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, SimuladorSiemComponent],
   templateUrl: './auditoria.html',
   styleUrls: ['./auditoria.scss']
 })
@@ -23,6 +24,7 @@ export class AuditoriaComponent implements OnInit, OnDestroy {
   ) {}
 
   tabActiva = 0;
+  simuladorVisitado = false;
   subTabActiva = 0;
   drawerAbierto = false;
   usuarioLogueado = '';
@@ -386,6 +388,7 @@ export class AuditoriaComponent implements OnInit, OnDestroy {
 
   cambiarTab(index: number): void {
     this.tabActiva = index;
+    if (index === 3) this.simuladorVisitado = true;
     if (index === 1) this.cargarSesiones();
     if (index === 2) {
       this.subTabActiva = 0;
