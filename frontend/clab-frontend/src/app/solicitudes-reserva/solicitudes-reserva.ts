@@ -2,10 +2,8 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router, ActivatedRoute } from '@angular/router';
-import { HttpClient } from '@angular/common/http';
-import { Observable } from 'rxjs';
-import { map } from 'rxjs/operators';
-import { ReservaService } from '../services/reserva.service';
+import { ReservaDTO, ReservaService } from '../services/reserva.service';
+import { BloqueoLabService } from '../services/bloqueo-lab.service';
 import { LaboratorioService } from '../services/laboratorio.service';
 import { AsignaturaService } from '../services/asignatura.service';
 import { PeriodoService } from '../services/periodo.service';
@@ -13,6 +11,7 @@ import { HorarioService } from '../services/horario.service';
 import { TipoReservaService } from '../services/tipo-reserva.service';
 import { AsistenciaUsuarioService } from '../services/asistencia-usuario.service';
 import { SolicitudReserva } from '../interfaces/SolicitudReserva.model';
+import { construirReservaDto, traducirErrorRegistro, validarSolicitud } from './solicitud-reserva.reglas';
 
 @Component({
   selector: 'app-solicitudes-reserva',
@@ -22,8 +21,6 @@ import { SolicitudReserva } from '../interfaces/SolicitudReserva.model';
   styleUrls: ['./solicitudes-reserva.scss']
 })
 export class SolicitudesReservaComponent implements OnInit {
-
-  private apiUrl = 'http://localhost:8080';
 
   constructor(
     private router: Router,
@@ -36,7 +33,7 @@ export class SolicitudesReservaComponent implements OnInit {
     private tipoReservaService: TipoReservaService,
     private cdr: ChangeDetectorRef,
     private asistenciaUsuarioService: AsistenciaUsuarioService,
-    private http: HttpClient
+    private bloqueoLabService: BloqueoLabService
   ) {}
 
   usuarioLogueado = '';
@@ -171,26 +168,6 @@ export class SolicitudesReservaComponent implements OnInit {
       next: (bloqueado) => { this.usuarioBloqueado = bloqueado; this.cdr.detectChanges(); },
       error: (err) => console.error('Error verificando bloqueo:', err)
     });
-  }
-
-  // ══ VERIFICAR BLOQUEO DE LABORATORIO ════════════════════════════════════
-  verificarBloqueoLab(codLaboratorio: number, fecha: string): Observable<boolean> {
-    return this.http.get<any[]>(`${this.apiUrl}/bloqueos`).pipe(
-      map(bloqueos => {
-        console.log('Bloqueos:', bloqueos);           // ← ver qué llega
-        console.log('Lab:', codLaboratorio);           // ← ver el lab
-        console.log('Fecha:', fecha);                  // ← ver la fecha
-        const fechaReserva = new Date(fecha + 'T00:00:00');
-        return bloqueos.some(b => {
-          console.log('Comparando:', b.codLaboratorio, b.estado, b.fechaInicio, b.fechaFin);
-          if (Number(b.codLaboratorio) !== Number(codLaboratorio)) return false;
-          if (b.estado?.toLowerCase() !== 'activo') return false;
-          const inicio = new Date(b.fechaInicio + 'T00:00:00');
-          const fin    = new Date(b.fechaFin    + 'T00:00:00');
-          return fechaReserva >= inicio && fechaReserva <= fin;
-        });
-      })
-    );
   }
 
   cargarSolicitudes(): void {
@@ -386,78 +363,41 @@ export class SolicitudesReservaComponent implements OnInit {
   }
 
   guardarSolicitud(): void {
-    if (this.usuarioBloqueado) {
-      this.mostrarAlerta('🔒 Usuario bloqueado', 'Tienes 2 inasistencias consecutivas. No puedes realizar solicitudes de reserva hasta ser desbloqueado.', 'error');
-      return;
-    }
     const s = this.solicitudActual;
-
-    if (!s.cod_laboratorio || (!this.tipoSinAsignatura && !s.id_asignatura) || !s.id_periodo ||
-      !s.fecha || !s.horaInicio || !s.horaFin ||
-      !s.cantidadEstudiantes || !s.motivo?.trim()) {
-      this.mostrarAlerta('Campos incompletos', 'Completa todos los campos obligatorios.', 'error');
-      return;
-    }
-
-    if (s.horaInicio >= s.horaFin) {
-      this.mostrarAlerta('Hora inválida', 'La hora de inicio debe ser anterior a la hora de fin.', 'error');
+    const error = validarSolicitud(s, this.tipoSinAsignatura, this.usuarioBloqueado);
+    if (error) {
+      this.mostrarAlerta(error.titulo, error.mensaje, 'error');
       return;
     }
 
     this.guardando = true;
-
-    const dto = {
-      codLaboratorio: s.cod_laboratorio,
-      idUsuario: this.idUsuario,
-      idPeriodo: s.id_periodo,
-      idHorarioAcademico: s.id_horario_academico || null,
-      idAsignatura: this.tipoSinAsignatura ? null : (s.id_asignatura || null),
-      idTipoReserva: s.id_tipo_reserva || null,
-      fechaReserva: s.fecha,
-      horaInicio: s.horaInicio,
-      horaFin: s.horaFin,
-      motivo: s.motivo,
-      numeroEstudiantes: s.cantidadEstudiantes,
-      descripcion: s.descripcion || ''
-    };
-
-    // Verificar bloqueo antes de crear
-    this.verificarBloqueoLab(s.cod_laboratorio, s.fecha).subscribe(estaBloqueado => {
+    const dto = construirReservaDto(s, this.tipoSinAsignatura, this.idUsuario);
+    this.bloqueoLabService.estaBloqueado(s.cod_laboratorio, s.fecha).subscribe(estaBloqueado => {
       if (estaBloqueado) {
-        this.guardando = false;
-        this.mostrarAlerta(
-          'Laboratorio bloqueado',
-          'El laboratorio está bloqueado en esa fecha y no puede recibir reservas.',
-          'error'
-        );
-        return;
+        this.informarRechazo('Laboratorio bloqueado', 'El laboratorio está bloqueado en esa fecha y no puede recibir reservas.');
+      } else {
+        this.registrarSolicitud(dto);
       }
-
-      this.reservaService.crear(dto).subscribe({
-        next: () => {
-          this.cargarSolicitudes();
-          this.guardando = false;
-          this.cerrarModal();
-          this.mostrarAlerta('¡Solicitud enviada!', 'Tu solicitud está pendiente de aprobación.', 'exito');
-        },
-        error: (err: any) => {
-          console.error('Error completo:', JSON.stringify(err.error));
-          console.error('Error creando solicitud:', err);
-          this.guardando = false;
-          const rawMsg: string = err.error?.mensaje || err.error?.message || err.error?.error || err.message || '';
-          const fullMsg = JSON.stringify(err.error || '').toLowerCase();
-          let mensajeUsuario = 'No se pudo enviar la solicitud.';
-          if (rawMsg.toLowerCase().includes('ya está reservado') || fullMsg.includes('ya está reservado') || fullMsg.includes('ya esta reservado')) {
-            mensajeUsuario = '❌ Este laboratorio ya está reservado en ese horario. Elige otro horario.';
-          } else if (rawMsg.toLowerCase().includes('bloqueado') || fullMsg.includes('bloqueado')) {
-            mensajeUsuario = '❌ El laboratorio está bloqueado en esa fecha.';
-          } else if (rawMsg) {
-            mensajeUsuario = '❌ ' + rawMsg;
-          }
-          this.mostrarAlerta('No se pudo reservar', mensajeUsuario, 'error');
-        }
-      });
     });
+  }
+
+  private registrarSolicitud(dto: ReservaDTO): void {
+    this.reservaService.crear(dto).subscribe({
+      next: () => {
+        this.cargarSolicitudes();
+        this.cerrarModal();
+        this.mostrarAlerta('¡Solicitud enviada!', 'Tu solicitud está pendiente de aprobación.', 'exito');
+      },
+      error: (err: any) => {
+        console.error('Error creando solicitud:', err);
+        this.informarRechazo('No se pudo reservar', traducirErrorRegistro(err));
+      }
+    });
+  }
+
+  private informarRechazo(titulo: string, mensaje: string): void {
+    this.guardando = false;
+    this.mostrarAlerta(titulo, mensaje, 'error');
   }
 
   cancelarSolicitud(s: any): void {

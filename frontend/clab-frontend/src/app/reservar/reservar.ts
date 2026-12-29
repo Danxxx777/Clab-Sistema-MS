@@ -3,10 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
-import { map } from 'rxjs/operators';
-import { Observable } from 'rxjs';
 import { TipoReservaService } from '../services/tipo-reserva.service';
 import { ReservaService } from '../services/reserva.service';
+import { BloqueoLabService } from '../services/bloqueo-lab.service';
 import { LaboratorioService } from '../services/laboratorio.service';
 import { AsignaturaService } from '../services/asignatura.service';
 import { PeriodoService } from '../services/periodo.service';
@@ -52,6 +51,7 @@ export class ReservarComponent implements OnInit {
     private router: Router,
     private tipoReservaService: TipoReservaService,
     private reservaService: ReservaService,
+    private bloqueoLabService: BloqueoLabService,
     private laboratorioService: LaboratorioService,
     private asignaturaService: AsignaturaService,
     private periodoService: PeriodoService,
@@ -354,22 +354,6 @@ export class ReservarComponent implements OnInit {
     this.formularioTipo = { nombre_tipo: '', descripcion: '', estado: 'Activo', requiereAsignatura: true };
   }
 
-  // ══ VERIFICAR BLOQUEO ════════════════════════════════════════════════════
-  verificarBloqueoLab(codLaboratorio: number, fecha: string): Observable<boolean> {
-    return this.http.get<any[]>(`${this.apiUrl}/bloqueos`).pipe(
-      map(bloqueos => {
-        const fechaReserva = new Date(fecha + 'T00:00:00');
-        return bloqueos.some(b => {
-          if (Number(b.codLaboratorio) !== Number(codLaboratorio)) return false;
-          if (b.estado?.toLowerCase() !== 'activo') return false;
-          const inicio = new Date(b.fechaInicio + 'T00:00:00');
-          const fin    = new Date(b.fechaFin    + 'T00:00:00');
-          return fechaReserva >= inicio && fechaReserva <= fin;
-        });
-      })
-    );
-  }
-
   // ══ CRUD RESERVAS ════════════════════════════════════════════════════════
   guardarReserva(): void {
     if (this.formularioReserva.esRecurrente) {
@@ -431,7 +415,7 @@ export class ReservarComponent implements OnInit {
           error: () => this.mostrarNotificacion('❌ Error al actualizar la reserva', 'error')
         });
       } else {
-        this.verificarBloqueoLab(
+        this.bloqueoLabService.estaBloqueado(
           this.formularioReserva.cod_laboratorio,
           this.formularioReserva.fecha_reserva
         ).subscribe(estaBloqueado => {
