@@ -92,13 +92,8 @@ public class LaboratorioService {
         try {
             Laboratorio lab = new Laboratorio();
             lab.setCodLaboratorio(generarNuevoCodigo());
-            lab.setNombreLab(dto.getNombreLab());
-            lab.setUbicacion(dto.getUbicacion());
-            lab.setCapacidadEstudiantes(dto.getCapacidadEstudiantes());
-            lab.setNumeroEquipos(dto.getNumeroEquipos());
-            lab.setDescripcion(dto.getDescripcion());
-            lab.setEstadoLab(dto.getEstadoLab() != null ? dto.getEstadoLab() : "Disponible");
-            lab.setSede(sede);
+            String estadoLab = dto.getEstadoLab() != null ? dto.getEstadoLab() : "Disponible";
+            aplicarDatosLaboratorio(lab, dto, sede, estadoLab);
             Laboratorio guardado = laboratorioRepository.save(lab);
 
             registrarAuditoria(actorId, actorUsuario, "CREAR_LABORATORIO",
@@ -125,13 +120,7 @@ public class LaboratorioService {
 
         String datosAntes = capturarLabJson(lab);
         try {
-            lab.setNombreLab(dto.getNombreLab());
-            lab.setUbicacion(dto.getUbicacion());
-            lab.setCapacidadEstudiantes(dto.getCapacidadEstudiantes());
-            lab.setNumeroEquipos(dto.getNumeroEquipos());
-            lab.setDescripcion(dto.getDescripcion());
-            lab.setEstadoLab(dto.getEstadoLab());
-            lab.setSede(sede);
+            aplicarDatosLaboratorio(lab, dto, sede, dto.getEstadoLab());
             Laboratorio actualizado = laboratorioRepository.save(lab);
 
             registrarAuditoria(actorId, actorUsuario, "EDITAR_LABORATORIO",
@@ -146,6 +135,19 @@ public class LaboratorioService {
             throw e;
         }
     }
+
+    private void aplicarDatosLaboratorio(
+            Laboratorio lab, LaboratorioDTO dto, Sede sede, String estadoLab) {
+        lab.setNombreLab(dto.getNombreLab());
+        lab.setUbicacion(dto.getUbicacion());
+        lab.setCapacidadEstudiantes(dto.getCapacidadEstudiantes());
+        lab.setNumeroEquipos(dto.getNumeroEquipos());
+        lab.setDescripcion(dto.getDescripcion());
+        lab.setEstadoLab(estadoLab);
+        lab.setSede(sede);
+    }
+
+
 
     private Integer generarNuevoCodigo() {
         List<Laboratorio> laboratorios = laboratorioRepository.findAll();
