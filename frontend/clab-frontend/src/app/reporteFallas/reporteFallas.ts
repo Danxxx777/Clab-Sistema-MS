@@ -3,8 +3,9 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { HttpClientModule, HttpClient } from '@angular/common/http';
 import { Router } from '@angular/router';
-import { ReporteFallasService } from '../services/reporte-fallas.service';
+import { ReporteFallaDTO, ReporteFallasService } from '../services/reporte-fallas.service';
 import { Laboratorio, Equipo } from '../interfaces/ReporteFallas.model';
+import { construirReporteDto } from './falla.reglas';
 
 export interface EquipoConLab extends Equipo {
   codLaboratorio: number;
@@ -361,21 +362,21 @@ export class ReporteFallasComponent implements OnInit {
 
   guardarReporte(): void {
     if (this.reporteForm.invalid) { this.reporteForm.markAllAsTouched(); return; }
+    const falla = this.reporteForm.value;
+    const dto = construirReporteDto(falla, falla.descripcionFalla, this.idUsuario);
+    this.enviarReporte(dto, 'crear', 'creado', () => this.cerrarModal());
+  }
+
+  private enviarReporte(dto: ReporteFallaDTO, accion: string, resultado: string, cerrarFormulario: () => void): void {
     this.cargando = true;
-    const dto = {
-      codLaboratorio: Number(this.reporteForm.get('codLaboratorio')?.value),
-      idEquipo: Number(this.reporteForm.get('idEquipo')?.value),
-      descripcionFalla: this.reporteForm.get('descripcionFalla')?.value,
-      idUsuario: this.idUsuario
-    };
     this.reporteService.crear(dto).subscribe({
       next: () => {
-        this.mostrarNotificacion('✅ Reporte creado correctamente');
-        this.cerrarModal();
+        this.mostrarNotificacion(`✅ Reporte ${resultado} correctamente`);
+        cerrarFormulario();
         this.cargarReportesYEquipos();
         this.cargando = false;
       },
-      error: () => { this.mostrarNotificacion('❌ Error al crear el reporte', 'error'); this.cargando = false; }
+      error: () => { this.mostrarNotificacion(`❌ Error al ${accion} el reporte`, 'error'); this.cargando = false; }
     });
   }
 
@@ -398,22 +399,8 @@ export class ReporteFallasComponent implements OnInit {
 
   guardarReporteRapido(): void {
     if (this.reporteRapidoForm.invalid || !this.equipoSeleccionado) { this.reporteRapidoForm.markAllAsTouched(); return; }
-    this.cargando = true;
-    const dto = {
-      codLaboratorio: this.equipoSeleccionado.codLaboratorio,
-      idEquipo: this.equipoSeleccionado.idEquipo,
-      descripcionFalla: this.reporteRapidoForm.get('descripcionFalla')?.value,
-      idUsuario: this.idUsuario
-    };
-    this.reporteService.crear(dto).subscribe({
-      next: () => {
-        this.mostrarNotificacion('✅ Reporte enviado correctamente');
-        this.cerrarModalReportarEquipo();
-        this.cargarReportesYEquipos();
-        this.cargando = false;
-      },
-      error: () => { this.mostrarNotificacion('❌ Error al enviar el reporte', 'error'); this.cargando = false; }
-    });
+    const dto = construirReporteDto(this.equipoSeleccionado, this.reporteRapidoForm.value.descripcionFalla, this.idUsuario);
+    this.enviarReporte(dto, 'enviar', 'enviado', () => this.cerrarModalReportarEquipo());
   }
 
   // ─────────────────────────────────────────────────────────
