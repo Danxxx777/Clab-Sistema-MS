@@ -2,11 +2,13 @@ import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
+import { Observable } from 'rxjs';
 
-import { EquipoService, EquipoDTO } from '../services/equipo.service';
+import { EquipoService } from '../services/equipo.service';
 import { TipoEquipoService } from '../services/tipo-equipo.service';
 import { LaboratorioService, Laboratorio } from '../services/laboratorio.service';
 import { Equipo, TipoEquipo } from '../interfaces/Equipo.model';
+import { construirEquipoDto, validarEquipo } from './equipo.reglas';
 
 @Component({
   selector: 'app-inventario',
@@ -215,74 +217,30 @@ export class InventarioComponent implements OnInit {
   }
 
   guardarEquipo(): void {
-    const f = this.formEquipo;
-
-    // ✅ Validaciones
-    if (!f.noSerie?.trim()) {
-      this.mostrarNotificacion('El número de serie es obligatorio', 'error'); return;
-    }
-    if (!/^[a-zA-Z0-9\-]+$/.test(f.noSerie)) {
-      this.mostrarNotificacion('El número de serie solo puede contener letras, números y guiones', 'error');
+    const error = validarEquipo(this.formEquipo);
+    if (error) {
+      this.mostrarNotificacion(error, 'error');
       return;
     }
-    if (!f.nombre?.trim()) {
-      this.mostrarNotificacion('El nombre es obligatorio', 'error'); return;
-    }
-    if (!f.marca?.trim()) {
-      this.mostrarNotificacion('La marca es obligatoria', 'error'); return;
-    }
-    if (!f.modelo?.trim()) {
-      this.mostrarNotificacion('El modelo es obligatorio', 'error'); return;
-    }
-    if (!f.idTipoEquipo || f.idTipoEquipo === 0) {
-      this.mostrarNotificacion('Seleccione un tipo de equipo', 'error'); return;
-    }
-    if (!f.codLaboratorio || f.codLaboratorio === 0) {
-      this.mostrarNotificacion('Seleccione un laboratorio', 'error'); return;
-    }
-    if (!f.fechaAdquisicion) {
-      this.mostrarNotificacion('La fecha de adquisición es obligatoria', 'error'); return;
-    }
-    if (!f.ubicacionFisica?.trim()) {
-      this.mostrarNotificacion('La ubicación física es obligatoria', 'error'); return;
-    }
 
-    const dto: EquipoDTO = {
-      numeroSerie: f.noSerie,
-      nombreEquipo: f.nombre,
-      marca: f.marca,
-      modelo: f.modelo,
-      idTipoEquipo: f.idTipoEquipo,
-      codLaboratorio: f.codLaboratorio,
-      estado: f.estado,
-      ubicacionFisica: f.ubicacionFisica,
-      fechaAdquisicion: f.fechaAdquisicion
-    };
-
+    const dto = construirEquipoDto(this.formEquipo);
     if (this.modoEdicionEquipo && this.idEditando) {
-      this.equipoService.editar(this.idEditando, dto).subscribe({
-        next: () => {
-          this.cargarEquipos();
-          this.cerrarModalEquipo();
-          this.mostrarNotificacion('✅ Equipo actualizado correctamente');
-        },
-        error: (err) => {
-          console.error('Error editando equipo:', err);
-          this.mostrarNotificacion('Error al actualizar equipo', 'error');
-        }
-      });
-      return;
+      this.enviarEquipo(this.equipoService.editar(this.idEditando, dto), 'actualizar', 'actualizado');
+    } else {
+      this.enviarEquipo(this.equipoService.crear(dto), 'crear', 'creado');
     }
+  }
 
-    this.equipoService.crear(dto).subscribe({
+  private enviarEquipo(peticion: Observable<unknown>, accion: string, resultado: string): void {
+    peticion.subscribe({
       next: () => {
         this.cargarEquipos();
         this.cerrarModalEquipo();
-        this.mostrarNotificacion('✅ Equipo creado correctamente');
+        this.mostrarNotificacion(`✅ Equipo ${resultado} correctamente`);
       },
       error: (err) => {
-        console.error('Error creando equipo:', err);
-        this.mostrarNotificacion('Error al crear equipo', 'error');
+        console.error(`Error al ${accion} equipo:`, err);
+        this.mostrarNotificacion(`Error al ${accion} equipo`, 'error');
       }
     });
   }
